@@ -1221,7 +1221,20 @@
           sheetStatusEl.textContent = `Loaded ${walkLogs.length} of ${gpxFiles.length} GPX file(s) from GitHub (${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_GPX_PATH}).${failNote}`;
           calEndYear = Math.max(2026, walkLogs[0].dateObj.getFullYear());
           renderCalendar();
-          await selectWalkLog(0);
+
+          // Preserve ?gpx= shared walk if present instead of always overwriting with the latest walk
+          let targetIdx = 0;
+          if (paramGpx) {
+            const decodedParam = decodeURIComponent(paramGpx);
+            const paramFileName = decodedParam.split('/').pop().split('?')[0].toLowerCase();
+            const matchIdx = walkLogs.findIndex((log) => {
+              const logUrl = (log.gpxUrl || '').toLowerCase();
+              const logFile = (log.fileName || '').toLowerCase();
+              return logUrl === decodedParam.toLowerCase() || (paramFileName && logFile === paramFileName);
+            });
+            if (matchIdx !== -1) targetIdx = matchIdx;
+          }
+          await selectWalkLog(targetIdx);
         } catch (err) {
           sheetStatusEl.textContent = `Could not load GitHub folder (${err.message}).`;
           routeBadge.textContent = 'Import GPX/KML';
