@@ -442,6 +442,16 @@
       // Default to Satellite base map
       let currentLayer = baseLayers.satellite.addTo(map);
 
+      // Overlay road lines & place labels on top of Satellite imagery
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        opacity: 0.75
+      }).addTo(map);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        opacity: 0.9
+      }).addTo(map);
+
       // Keep map sized cleanly on resize
       setTimeout(() => map.invalidateSize(), 250);
       window.addEventListener('resize', () => map.invalidateSize());
