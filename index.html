@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Morning Walk Route Animator</title>
+  <title>Roy's Morning Walk Animator</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -127,7 +127,7 @@
           </svg>
         </div>
         <div>
-          <h1 class="text-sm sm:text-base font-bold text-white leading-tight">Morning Walk Route Animator</h1>
+          <h1 class="text-sm sm:text-base font-bold text-white leading-tight">Roy's Morning Walk Animator</h1>
           <p class="text-[11px] text-slate-400">Thiruvananthapuram, Kerala &bull; GitHub Auto-Sync</p>
         </div>
       </div>
@@ -539,8 +539,19 @@
       function startBgMusic() {
         if (!musicEnabled || musicTimer) return;
         try {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === 'suspended') audioCtx.resume();
+          if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          // Play a tiny silent buffer to unlock audio on iOS/Android mobile browsers
+          const silentBuf = audioCtx.createBuffer(1, 1, 22050);
+          const silentSrc = audioCtx.createBufferSource();
+          silentSrc.buffer = silentBuf;
+          silentSrc.connect(audioCtx.destination);
+          silentSrc.start(0);
+
           musicTimer = setInterval(() => {
             if (!isPlaying || !musicEnabled || !audioCtx) return;
             const now = audioCtx.currentTime;
@@ -795,6 +806,11 @@
 
       playPauseBtn.addEventListener('click', () => {
         if (!routePts.length) return showStatus('Load a walk first to animate.');
+        // Ensure AudioContext is unlocked directly inside user tap/click on mobile
+        if (musicEnabled) {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
         setPlaying(!isPlaying);
       });
       replayBtn.addEventListener('click', () => {
@@ -1199,17 +1215,23 @@
           if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
           const files = await res.json();
           const gpxFiles = (Array.isArray(files) ? files : []).filter(
-            (f) => f && f.name && f.name.toLowerCase().endsWith('.gpx') && f.download_url
+            (f) => f && f.name && f.name.toLowerCase().endsWith('.gpx')
           );
           if (!gpxFiles.length) throw new Error('No .gpx files found in folder.');
 
+          const failedNames = [];
           const results = await Promise.allSettled(
             gpxFiles.map(async (f) => {
-              const gpxRes = await fetch(f.download_url);
-              if (!gpxRes.ok) throw new Error(`Failed to fetch ${f.name}`);
+              const rawUrl = f.download_url ||
+                `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${GITHUB_GPX_PATH}/${encodeURIComponent(f.name)}`;
+              const gpxRes = await fetch(`${rawUrl}?t=${Date.now()}`, { cache: 'no-store' });
+              if (!gpxRes.ok) {
+                failedNames.push(`${f.name} (HTTP ${gpxRes.status})`);
+                throw new Error(`Failed to fetch ${f.name}`);
+              }
               const text = await gpxRes.text();
               const meta = extractGpxMetadata(text, f.name);
-              return { ...meta, gpxUrl: f.download_url };
+              return { ...meta, gpxUrl: rawUrl };
             })
           );
 
@@ -1223,7 +1245,8 @@
           loaded.sort((a, b) => b.dateObj - a.dateObj);
           walkLogs = loaded;
 
-          sheetStatusEl.textContent = `Loaded ${walkLogs.length} of ${gpxFiles.length} GPX file(s) from GitHub (${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_GPX_PATH}).`;
+          const failNote = failedNames.length ? ` (Failed: ${failedNames.join(', ')})` : '';
+          sheetStatusEl.textContent = `Loaded ${walkLogs.length} of ${gpxFiles.length} GPX file(s) from GitHub (${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_GPX_PATH}).${failNote}`;
           calEndYear = Math.max(2026, walkLogs[0].dateObj.getFullYear());
           renderCalendar();
           await selectWalkLog(0);
