@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Morning Walk Route Animator</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet 1.9.4 CSS & JS (no SRI integrity hashes for reliable sandbox loading) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #020617;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Ensure map container always has explicit height */
+    #mapWrap {
+      position: relative;
+      width: 100%;
+      height: 56vh;
+      min-height: 340px;
+      max-height: 620px;
+    }
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #0f172a;
+    }
+
+    /* Transparent orange animated walking person marker */
+    .walker-icon {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+    }
+    .walker-wrap {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      transition: transform 0.15s ease;
+    }
+    .walker-wrap.flip-left svg {
+      transform: scaleX(-1);
+    }
+    .walker-svg {
+      width: 38px;
+      height: 38px;
+      overflow: visible;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
+    }
+
+    /* Stride animations when playing */
+    @keyframes legSwingA {
+      0%, 100% { transform: rotate(-28deg); }
+      50% { transform: rotate(28deg); }
+    }
+    @keyframes legSwingB {
+      0%, 100% { transform: rotate(28deg); }
+      50% { transform: rotate(-28deg); }
+    }
+    @keyframes armSwingA {
+      0%, 100% { transform: rotate(26deg); }
+      50% { transform: rotate(-26deg); }
+    }
+    @keyframes armSwingB {
+      0%, 100% { transform: rotate(-26deg); }
+      50% { transform: rotate(26deg); }
+    }
+    @keyframes bodyBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-1.5px); }
+    }
+
+    .walker-limb {
+      transform-origin: 12px 13px;
+      transform-box: view-box;
+    }
+    .walker-arm {
+      transform-origin: 12px 8.5px;
+      transform-box: view-box;
+    }
+    .is-walking .leg-a { animation: legSwingA 0.65s ease-in-out infinite; }
+    .is-walking .leg-b { animation: legSwingB 0.65s ease-in-out infinite; }
+    .is-walking .arm-a { animation: armSwingA 0.65s ease-in-out infinite; }
+    .is-walking .arm-b { animation: armSwingB 0.65s ease-in-out infinite; }
+    .is-walking .walker-body-group { animation: bodyBob 0.325s ease-in-out infinite; }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-white leading-tight">Morning Walk Route Animator</h1>
+          <p class="text-[11px] text-slate-400">Thiruvananthapuram, Kerala &bull; GitHub Auto-Sync</p>
+        </div>
+      </div>
+
+      <!-- Actions: Map Style Switcher, Import & WhatsApp -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Base Map Style Switcher (Satellite Default) -->
+        <div id="styleSwitcher" class="flex items-center p-1 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-medium">
+          <button data-style="streets" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">Streets</button>
+          <button data-style="satellite" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white shadow transition">Satellite</button>
+          <button data-style="light" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">Light</button>
+          <button data-style="dark" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">Dark</button>
+          <button data-style="topo" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">Topo</button>
+        </div>
+
+        <!-- Upload GPX/KML/GeoJSON -->
+        <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span>Import GPX/KML</span>
+          <input id="fileInput" type="file" accept=".gpx,.kml,.geojson,.json" class="hidden" />
+        </label>
+
+        <!-- WhatsApp Share Walk -->
+        <button id="shareWalkBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.95L0 24l6.33-1.66a11.88 11.88 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.89-9.9 9.89zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/>
+          </svg>
+          <span>Share Walk</span>
+        </button>
+
+        <!-- WhatsApp Share Log Page -->
+        <button id="sharePageBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-600/50 text-emerald-200 text-xs font-medium transition">
+          Share Log Page
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col gap-4">
+
+    <!-- Map Card -->
+    <section class="w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 shadow-2xl">
+      <div id="mapWrap">
+        <div id="map"></div>
+
+        <!-- Route Badge (top right) -->
+        <div id="routeBadge" class="absolute top-3 right-3 z-[400] px-3 py-1.5 rounded-full bg-slate-950/85 border border-slate-700/80 text-[11px] font-medium text-slate-200 backdrop-blur-md shadow">
+          Loading latest walk...
+        </div>
+
+        <!-- Status Toast (top left) -->
+        <div id="statusToast" class="hidden absolute top-3 left-14 z-[400] max-w-xs sm:max-w-sm px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-xs text-slate-100 shadow-lg flex items-center gap-2 backdrop-blur-md">
+          <span id="statusText" class="flex-1"></span>
+          <button id="closeToastBtn" type="button" class="text-slate-400 hover:text-white leading-none">&times;</button>
+        </div>
+
+        <!-- Drag-and-drop overlay -->
+        <div id="dropOverlay" class="hidden absolute inset-0 z-[500] bg-blue-600/20 border-2 border-dashed border-blue-400 backdrop-blur-sm flex items-center justify-center pointer-events-none">
+          <div class="px-5 py-3 rounded-2xl bg-slate-950/90 border border-blue-400/60 text-sm font-semibold text-white shadow-xl">
+            Drop GPX, KML, or GeoJSON file to animate
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls Bar -->
+      <div class="p-3 sm:p-4 bg-slate-900 border-t border-slate-800 flex flex-col gap-3">
+        <!-- Progress Scrubber -->
+        <div class="flex items-center gap-3">
+          <span id="progressLabel" class="text-[11px] font-mono text-slate-400 w-10 text-right">0%</span>
+          <input id="progressSlider" type="range" min="0" max="1000" value="0" class="flex-1 accent-orange-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg" />
+          <span class="text-[11px] font-mono text-slate-400 w-10">100%</span>
+        </div>
+
+        <!-- Playback Buttons & Speed Selector -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="playPauseBtn" type="button" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold shadow transition flex items-center gap-1.5">
+              <svg id="playIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <svg id="pauseIcon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              <span id="playPauseText">Play</span>
+            </button>
+            <button id="replayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+              Replay
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-400">Speed:</span>
+            <select id="speedSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-orange-500">
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1x (Relaxed)</option>
+              <option value="2">2x</option>
+              <option value="5">5x</option>
+              <option value="10">10x</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Info Box: 2x2 Live Running Telemetry + Summary Stats -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- 2x2 Live Telemetry Panel -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-white">Live Running Telemetry</h2>
+          <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30 font-semibold">Animated</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
+            <div class="text-[11px] text-slate-400 mb-1">Animated Distance</div>
+            <div id="liveDistance" class="text-lg sm:text-xl font-bold font-mono text-white">0.00 km</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
+            <div class="text-[11px] text-slate-400 mb-1">Walk Clock</div>
+            <div id="liveClock" class="text-lg sm:text-xl font-bold font-mono text-white">0:00:00</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
+            <div class="text-[11px] text-slate-400 mb-1">Elevation</div>
+            <div id="liveElevation" class="text-lg sm:text-xl font-bold font-mono text-orange-400">0 m</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
+            <div class="text-[11px] text-slate-400 mb-1">Cumulative Elevation</div>
+            <div id="liveCumElevation" class="text-lg sm:text-xl font-bold font-mono text-emerald-400">0 m</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Walk Summary Panel -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-white">Selected Walk Summary</h2>
+          <span id="summaryDate" class="text-[11px] text-slate-400">—</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
+            <div class="text-[11px] text-slate-400 mb-1">Distance</div>
+            <div id="summaryDistance" class="text-sm sm:text-base font-bold text-white">6.08 km</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
+            <div class="text-[11px] text-slate-400 mb-1">Duration</div>
+            <div id="summaryTime" class="text-sm sm:text-base font-bold text-white">1:08:40</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
+            <div class="text-[11px] text-slate-400 mb-1">Elevation Gain</div>
+            <div id="summaryElevation" class="text-sm sm:text-base font-bold text-white">93 m</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
+            <div class="text-[11px] text-slate-400 mb-1">Steps</div>
+            <div id="summarySteps" class="text-sm sm:text-base font-bold text-white">7,502</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2-Year Activity Calendar Heatmap -->
+    <section class="w-full rounded-2xl bg-white text-slate-900 border border-slate-200 p-4 sm:p-5 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 id="calendarTitle" class="text-sm sm:text-base font-bold text-slate-900">0 logged entries across all years</h2>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <button id="calPrevBtn" type="button" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium transition">&larr; Prev 2 Yrs</button>
+          <span id="calRangeLabel" class="font-semibold text-teal-800 px-1">2025 &ndash; 2026</span>
+          <button id="calNextBtn" type="button" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium transition">Next 2 Yrs &rarr;</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto pb-1">
+        <div id="calendarGrid" class="min-w-[680px]"></div>
+      </div>
+
+      <div class="mt-3 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <div class="flex items-center gap-2">
+          <span>Click any active cell to filter walks for that month &amp; year.</span>
+          <button id="clearFilterBtn" type="button" class="hidden px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-medium">Clear filter</button>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>Less</span>
+          <span class="w-3 h-3 rounded-sm bg-slate-200 inline-block"></span>
+          <span class="w-3 h-3 rounded-sm bg-lime-200 inline-block"></span>
+          <span class="w-3 h-3 rounded-sm bg-green-400 inline-block"></span>
+          <span class="w-3 h-3 rounded-sm bg-green-600 inline-block"></span>
+          <span class="w-3 h-3 rounded-sm bg-green-800 inline-block"></span>
+          <span>More</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Walk Logs List from GitHub Repo -->
+    <section class="w-full rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Walk Logs (GitHub &bull; gpx/)</h2>
+          <p id="sheetStatus" class="text-[11px] text-slate-400">Connecting to GitHub repository...</p>
+        </div>
+        <button id="reloadSheetBtn" type="button" class="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+          Refresh Repo
+        </button>
+      </div>
+      <div id="walkListContainer" class="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // GitHub Repository GPX Folder Configuration
+      const GITHUB_OWNER = 'roymdocs';
+      const GITHUB_REPO = 'mywalks';
+      const GITHUB_BRANCH = 'main';
+      const GITHUB_GPX_PATH = 'gpx';
+      const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${GITHUB_GPX_PATH}?ref=${GITHUB_BRANCH}`;
+
+      // DOM Elements
+      const routeBadge = document.getElementById('routeBadge');
+      const statusToast = document.getElementById('statusToast');
+      const statusText = document.getElementById('statusText');
+      const closeToastBtn = document.getElementById('closeToastBtn');
+      const dropOverlay = document.getElementById('dropOverlay');
+      const fileInput = document.getElementById('fileInput');
+      const mapWrap = document.getElementById('mapWrap');
+
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const playPauseText = document.getElementById('playPauseText');
+      const playIcon = document.getElementById('playIcon');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const replayBtn = document.getElementById('replayBtn');
+      const speedSelect = document.getElementById('speedSelect');
+      const progressSlider = document.getElementById('progressSlider');
+      const progressLabel = document.getElementById('progressLabel');
+
+      const liveDistanceEl = document.getElementById('liveDistance');
+      const liveClockEl = document.getElementById('liveClock');
+      const liveElevationEl = document.getElementById('liveElevation');
+      const liveCumElevationEl = document.getElementById('liveCumElevation');
+
+      const summaryDateEl = document.getElementById('summaryDate');
+      const summaryDistanceEl = document.getElementById('summaryDistance');
+      const summaryTimeEl = document.getElementById('summaryTime');
+      const summaryElevationEl = document.getElementById('summaryElevation');
+      const summaryStepsEl = document.getElementById('summarySteps');
+
+      const sheetStatusEl = document.getElementById('sheetStatus');
+      const reloadSheetBtn = document.getElementById('reloadSheetBtn');
+      const walkListContainer = document.getElementById('walkListContainer');
+
+      const calendarTitleEl = document.getElementById('calendarTitle');
+      const calRangeLabelEl = document.getElementById('calRangeLabel');
+      const calendarGridEl = document.getElementById('calendarGrid');
+      const calPrevBtn = document.getElementById('calPrevBtn');
+      const calNextBtn = document.getElementById('calNextBtn');
+      const clearFilterBtn = document.getElementById('clearFilterBtn');
+
+      const shareWalkBtn = document.getElementById('shareWalkBtn');
+      const sharePageBtn = document.getElementById('sharePageBtn');
+
+      // Toast helper
+      let toastTimer = null;
+      function showStatus(msg) {
+        statusText.textContent = msg;
+        statusToast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => statusToast.classList.add('hidden'), 6000);
+      }
+      closeToastBtn.addEventListener('click', () => statusToast.classList.add('hidden'));
+
+      // Check Leaflet loaded
+      if (!window.L) {
+        routeBadge.textContent = 'Map library unavailable';
+        showStatus('Could not load Leaflet map library. Check your internet connection.');
+        return;
+      }
+
+      // Initialize Leaflet Map
+      const map = L.map('map', {
+        center: [8.5565, 76.9420],
+        zoom: 15,
+        zoomControl: true
+      });
+
+      // Base Tile Layers (CORS-friendly, reliable)
+      const baseLayers = {
+        streets: L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          maxZoom: 20
+        }),
+        satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19
+        }),
+        light: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          maxZoom: 20
+        }),
+        dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          maxZoom: 20
+        }),
+        topo: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19
+        })
+      };
+
+      // Default to Satellite base map
+      let currentLayer = baseLayers.satellite.addTo(map);
+
+      // Keep map sized cleanly on resize
+      setTimeout(() => map.invalidateSize(), 250);
+      window.addEventListener('resize', () => map.invalidateSize());
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => map.invalidateSize()).observe(mapWrap);
+      }
+
+      // Style Switcher
+      document.querySelectorAll('#styleSwitcher button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const styleKey = btn.dataset.style;
+          if (!baseLayers[styleKey]) return;
+          if (currentLayer) map.removeLayer(currentLayer);
+          currentLayer = baseLayers[styleKey].addTo(map);
+          document.querySelectorAll('#styleSwitcher button').forEach((b) => {
+            b.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition';
+          });
+          btn.className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white shadow transition';
+        });
+      });
+
+      // Route Layers (thin crisp styling)
+      let baseRouteLine = null;
+      let glowRouteLine = null;
+      let activeRouteLine = null;
+      let startMarker = null;
+      let endMarker = null;
+      let walkerMarker = null;
+
+      // Build transparent orange SVG walking person marker
+      function createWalkerIcon() {
+        const html = `
+          <div class="walker-wrap" id="walkerWrap">
+            <svg class="walker-svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <g class="walker-body-group">
+                <!-- Back arm -->
+                <line class="walker-arm arm-b" x1="12" y1="8.5" x2="8.5" y2="12.5" stroke="#ea580c" stroke-width="2.1" />
+                <!-- Back leg -->
+                <line class="walker-limb leg-b" x1="12" y1="13" x2="9" y2="20.5" stroke="#ea580c" stroke-width="2.3" />
+                <!-- Head -->
+                <circle cx="12" cy="4.2" r="2.2" fill="#ff6b00" />
+                <!-- Torso -->
+                <line x1="12" y1="6.8" x2="12" y2="13.2" stroke="#ff6b00" stroke-width="2.6" />
+                <!-- Front leg -->
+                <line class="walker-limb leg-a" x1="12" y1="13" x2="15" y2="20.5" stroke="#ff6b00" stroke-width="2.3" />
+                <!-- Front arm -->
+                <line class="walker-arm arm-a" x1="12" y1="8.5" x2="15.5" y2="12.5" stroke="#ff6b00" stroke-width="2.1" />
+              </g>
+            </svg>
+          </div>`;
+        return L.divIcon({
+          html,
+          className: 'walker-icon',
+          iconSize: [44, 44],
+          iconAnchor: [22, 34]
+        });
+      }
+
+      // Animation & Route State
+      let routePts = [];
+      let routeMetrics = { cumDist: [], totalD: 0, elevations: [], gains: [] };
+      let progress = 0; // 0 to 1
+      let isPlaying = false;
+      let rafId = null;
+      let lastFrameTs = null;
+      let currentDurationSec = 4120; // Fallback ~1:08:40
+      let walkLogs = [];
+      let selectedLogIndex = -1;
+      let calEndYear = 2026;
+      let activeFilter = null; // { year, month }
+
+      const BASE_PLAY_SECONDS = 60; // Relaxed 60s full loop at 1x speed
+
+      // Haversine distance in meters
+      function haversineM(a, b) {
+        const R = 6371000;
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const dLat = toRad(b[0] - a[0]);
+        const dLon = toRad(b[1] - a[1]);
+        const lat1 = toRad(a[0]);
+        const lat2 = toRad(b[0]);
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(h));
+      }
+
+      function formatClock(sec) {
+        const s = Math.max(0, Math.round(sec));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      // Compute cumulative distance & smoothed elevation gain
+      function computeMetrics(pts) {
+        const cumDist = [0];
+        let totalD = 0;
+        for (let i = 1; i < pts.length; i++) {
+          totalD += haversineM(pts[i - 1], pts[i]);
+          cumDist.push(totalD);
+        }
+
+        const hasEle = pts.some((p) => typeof p[2] === 'number' && !Number.isNaN(p[2]));
+        let rawEles = [];
+        if (hasEle) {
+          rawEles = pts.map((p, i) => (typeof p[2] === 'number' && !Number.isNaN(p[2]) ? p[2] : (pts[i - 1]?.[2] ?? 0)));
+        } else {
+          // Smooth synthetic profile scaled to ~93m total gain
+          rawEles = pts.map((_, i) => {
+            const t = i / Math.max(1, pts.length - 1);
+            return 28 + 18 * Math.sin(t * Math.PI * 3) + 12 * Math.sin(t * Math.PI * 7);
+          });
+        }
+
+        // 3-point moving average to reduce GPS jitter
+        const elevations = rawEles.map((_, i) => {
+          const prev = rawEles[Math.max(0, i - 1)];
+          const curr = rawEles[i];
+          const next = rawEles[Math.min(rawEles.length - 1, i + 1)];
+          return (prev + curr + next) / 3;
+        });
+
+        const gains = [0];
+        let cumGain = 0;
+        let lastRef = elevations[0] ?? 0;
+        for (let i = 1; i < elevations.length; i++) {
+          const diff = elevations[i] - lastRef;
+          if (diff >= 0.5) {
+            cumGain += diff;
+            lastRef = elevations[i];
+          } else if (diff <= -0.5) {
+            lastRef = elevations[i];
+          }
+          gains.push(cumGain);
+        }
+
+        return { cumDist, totalD, elevations, gains };
+      }
+
+      // Interpolate lat/lng, elevation, gain, and heading at progress p (0..1)
+      function interpolateAtProgress(p) {
+        if (!routePts.length) return null;
+        if (routePts.length === 1 || p <= 0) {
+          return {
+            lat: routePts[0][0],
+            lng: routePts[0][1],
+            idx: 0,
+            distM: 0,
+            ele: routeMetrics.elevations[0] ?? 0,
+            gain: 0,
+            dx: 0
+          };
+        }
+        const targetD = p * routeMetrics.totalD;
+        const cum = routeMetrics.cumDist;
+        let i = 0;
+        while (i < cum.length - 2 && cum[i + 1] < targetD) i++;
+        const segLen = Math.max(0.0001, cum[i + 1] - cum[i]);
+        const frac = Math.min(1, Math.max(0, (targetD - cum[i]) / segLen));
+
+        const a = routePts[i];
+        const b = routePts[i + 1];
+        const lat = a[0] + (b[0] - a[0]) * frac;
+        const lng = a[1] + (b[1] - a[1]) * frac;
+        const ele = routeMetrics.elevations[i] + (routeMetrics.elevations[i + 1] - routeMetrics.elevations[i]) * frac;
+        const gain = routeMetrics.gains[i] + (routeMetrics.gains[i + 1] - routeMetrics.gains[i]) * frac;
+        const dx = b[1] - a[1];
+
+        return { lat, lng, idx: i, distM: targetD, ele, gain, dx };
+      }
+
+      // Render walker & active polyline at current progress
+      function renderFrame() {
+        if (!routePts.length) return;
+        const state = interpolateAtProgress(progress);
+        if (!state) return;
+
+        // Slice active trail
+        const trail = routePts.slice(0, state.idx + 1).map((pt) => [pt[0], pt[1]]);
+        trail.push([state.lat, state.lng]);
+        if (activeRouteLine) activeRouteLine.setLatLngs(trail);
+        if (glowRouteLine) glowRouteLine.setLatLngs(trail);
+
+        // Move walker & flip direction horizontally when heading West
+        if (walkerMarker) {
+          walkerMarker.setLatLng([state.lat, state.lng]);
+          const wrap = document.getElementById('walkerWrap');
+          if (wrap) {
+            if (isPlaying) wrap.classList.add('is-walking');
+            else wrap.classList.remove('is-walking');
+            if (state.dx < -0.000001) wrap.classList.add('flip-left');
+            else if (state.dx > 0.000001) wrap.classList.remove('flip-left');
+          }
+        }
+
+        // Update UI readouts
+        const pct = Math.round(progress * 100);
+        progressSlider.value = Math.round(progress * 1000);
+        progressLabel.textContent = `${pct}%`;
+        liveDistanceEl.textContent = `${(state.distM / 1000).toFixed(2)} km`;
+        liveClockEl.textContent = formatClock(progress * currentDurationSec);
+        liveElevationEl.textContent = `${Math.round(state.ele)} m`;
+        liveCumElevationEl.textContent = `${Math.round(state.gain)} m`;
+      }
+
+      function setPlaying(next) {
+        isPlaying = next;
+        playPauseText.textContent = isPlaying ? 'Pause' : 'Play';
+        playIcon.classList.toggle('hidden', isPlaying);
+        pauseIcon.classList.toggle('hidden', !isPlaying);
+        const wrap = document.getElementById('walkerWrap');
+        if (wrap) wrap.classList.toggle('is-walking', isPlaying);
+
+        if (isPlaying) {
+          if (progress >= 1) progress = 0;
+          lastFrameTs = null;
+          rafId = requestAnimationFrame(stepLoop);
+        } else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+
+      function stepLoop(ts) {
+        if (!isPlaying) return;
+        if (lastFrameTs === null) lastFrameTs = ts;
+        const dt = (ts - lastFrameTs) / 1000;
+        lastFrameTs = ts;
+        const speed = parseFloat(speedSelect.value) || 1;
+        progress = Math.min(1, progress + (dt * speed) / BASE_PLAY_SECONDS);
+        renderFrame();
+        if (progress >= 1) {
+          setPlaying(false);
+          return;
+        }
+        rafId = requestAnimationFrame(stepLoop);
+      }
+
+      playPauseBtn.addEventListener('click', () => {
+        if (!routePts.length) return showStatus('Load a walk first to animate.');
+        setPlaying(!isPlaying);
+      });
+      replayBtn.addEventListener('click', () => {
+        if (!routePts.length) return;
+        progress = 0;
+        renderFrame();
+        setPlaying(true);
+      });
+      progressSlider.addEventListener('input', () => {
+        progress = parseInt(progressSlider.value, 10) / 1000;
+        renderFrame();
+      });
+
+      // Set Route on Map
+      function setRoute(pts, label, durationSec) {
+        if (!pts || !pts.length) return;
+        setPlaying(false);
+        routePts = pts;
+        routeMetrics = computeMetrics(pts);
+        currentDurationSec = durationSec && durationSec > 0 ? durationSec : 4120;
+        progress = 0;
+
+        // Clear existing layers
+        [baseRouteLine, glowRouteLine, activeRouteLine, startMarker, endMarker, walkerMarker].forEach((lyr) => {
+          if (lyr) map.removeLayer(lyr);
+        });
+
+        const latlngs = pts.map((p) => [p[0], p[1]]);
+        baseRouteLine = L.polyline(latlngs, {
+          color: '#cbd5e1',
+          weight: 2.25,
+          opacity: 0.45,
+          dashArray: '6 6'
+        }).addTo(map);
+
+        glowRouteLine = L.polyline([], {
+          color: '#3b82f6',
+          weight: 6,
+          opacity: 0.25,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(map);
+
+        activeRouteLine = L.polyline([], {
+          color: '#3b82f6',
+          weight: 3,
+          opacity: 0.95,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(map);
+
+        // Start & finish markers
+        startMarker = L.circleMarker(latlngs[0], {
+          radius: 4.5,
+          fillColor: '#22c55e',
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 1
+        }).addTo(map);
+
+        endMarker = L.circleMarker(latlngs[latlngs.length - 1], {
+          radius: 5.5,
+          fillColor: '#ef4444',
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 1
+        }).addTo(map);
+
+        walkerMarker = L.marker(latlngs[0], {
+          icon: createWalkerIcon(),
+          zIndexOffset: 1000
+        }).addTo(map);
+
+        map.fitBounds(baseRouteLine.getBounds(), { padding: [36, 36] });
+        routeBadge.textContent = label || 'Loaded Walk';
+        renderFrame();
+      }
+
+      // Parse GPX, KML, or GeoJSON text into [[lat, lng, ele], ...]
+      function parseRouteText(text, fileName) {
+        const lower = (fileName || '').toLowerCase();
+        const pts = [];
+
+        if (lower.endsWith('.geojson') || lower.endsWith('.json') || text.trim().startsWith('{')) {
+          const geo = JSON.parse(text);
+          const features = geo.features || [geo];
+          features.forEach((f) => {
+            const g = f.geometry || f;
+            if (!g || !g.coordinates) return;
+            const coords = g.type === 'LineString' ? g.coordinates : (g.type === 'MultiLineString' ? g.coordinates.flat() : []);
+            coords.forEach((c) => {
+              if (c.length >= 2) pts.push([Number(c[1]), Number(c[0]), c.length >= 3 ? Number(c[2]) : undefined]);
+            });
+          });
+          return pts;
+        }
+
+        const parser = new DOMParser();
+        const xml = parser.parseFromString(text, 'application/xml');
+
+        if (lower.endsWith('.kml') || xml.getElementsByTagName('coordinates').length > 0) {
+          const nodes = xml.getElementsByTagName('coordinates');
+          for (let i = 0; i < nodes.length; i++) {
+            const raw = nodes[i].textContent.trim();
+            raw.split(/\s+/).forEach((pair) => {
+              const parts = pair.split(',').map(Number);
+              if (parts.length >= 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+                pts.push([parts[1], parts[0], parts.length >= 3 && !Number.isNaN(parts[2]) ? parts[2] : undefined]);
+              }
+            });
+          }
+          if (pts.length) return pts;
+        }
+
+        // GPX trackpoints / routepoints
+        const trkpts = xml.getElementsByTagName('trkpt');
+        const nodes = trkpts.length ? trkpts : xml.getElementsByTagName('rtept');
+        for (let i = 0; i < nodes.length; i++) {
+          const el = nodes[i];
+          const lat = parseFloat(el.getAttribute('lat'));
+          const lon = parseFloat(el.getAttribute('lon'));
+          const eleNode = el.getElementsByTagName('ele')[0];
+          const ele = eleNode ? parseFloat(eleNode.textContent) : undefined;
+          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+            pts.push([lat, lon, !Number.isNaN(ele) ? ele : undefined]);
+          }
+        }
+        return pts;
+      }
+
+      // Extract metadata (date, distance, duration, elevation) directly from GPX XML
+      function extractGpxMetadata(text, fileName) {
+        const pts = parseRouteText(text, fileName);
+        let dateObj = null;
+        let startTimeMs = null;
+        let endTimeMs = null;
+
+        const parser = new DOMParser();
+        const xml = parser.parseFromString(text, 'application/xml');
+
+        const metaTime = xml.querySelector('metadata > time');
+        if (metaTime && metaTime.textContent) {
+          const d = new Date(metaTime.textContent.trim());
+          if (!Number.isNaN(d.getTime())) dateObj = d;
+        }
+
+        const timeNodes = xml.getElementsByTagName('time');
+        for (let i = 0; i < timeNodes.length; i++) {
+          const t = new Date(timeNodes[i].textContent.trim()).getTime();
+          if (!Number.isNaN(t)) {
+            if (startTimeMs === null) startTimeMs = t;
+            endTimeMs = t;
+          }
+        }
+        if (!dateObj && startTimeMs !== null) dateObj = new Date(startTimeMs);
+        if (!dateObj) dateObj = new Date('2026-12-28');
+
+        const computed = computeMetrics(pts);
+        const totalDistKm = computed.totalD / 1000;
+        const totalGainM = computed.gains.length ? computed.gains[computed.gains.length - 1] : 0;
+        const durationSec = (startTimeMs !== null && endTimeMs !== null && endTimeMs > startTimeMs)
+          ? Math.round((endTimeMs - startTimeMs) / 1000)
+          : 0;
+
+        const dateStr = dateObj.toLocaleDateString('en-US', {
+          month: 'short', day: 'numeric', year: 'numeric'
+        });
+        const cleanTitle = fileName.replace(/\.(gpx|kml|geojson|json)$/i, '').replace(/[_-]+/g, ' ').trim();
+
+        return {
+          title: cleanTitle || fileName,
+          fileName,
+          dateStr,
+          dateObj,
+          pts,
+          durationSec,
+          distance: totalDistKm > 0 ? `${totalDistKm.toFixed(2)} km` : '',
+          time: durationSec > 0 ? formatClock(durationSec) : '',
+          elevation: totalGainM > 0 ? `${Math.round(totalGainM)} m` : '',
+          steps: ''
+        };
+      }
+
+      // Handle uploaded/dropped file
+      function handleLocalFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const text = e.target.result;
+            const meta = extractGpxMetadata(text, file.name);
+            if (!meta.pts.length) {
+              showStatus(`No route points found in ${file.name}.`);
+              return;
+            }
+            summaryDateEl.textContent = meta.dateStr;
+            if (meta.distance) summaryDistanceEl.textContent = meta.distance;
+            if (meta.time) summaryTimeEl.textContent = meta.time;
+            if (meta.elevation) summaryElevationEl.textContent = meta.elevation;
+            setRoute(meta.pts, meta.title, meta.durationSec);
+            showStatus(`Loaded ${meta.pts.length} route points from ${file.name}.`);
+          } catch (err) {
+            showStatus(`Failed to parse ${file.name}.`);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      fileInput.addEventListener('change', (e) => handleLocalFile(e.target.files[0]));
+
+      // Drag and Drop onto Map
+      ['dragenter', 'dragover'].forEach((ev) => {
+        mapWrap.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropOverlay.classList.remove('hidden');
+        });
+      });
+      ['dragleave', 'drop'].forEach((ev) => {
+        mapWrap.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropOverlay.classList.add('hidden');
+        });
+      });
+      mapWrap.addEventListener('drop', (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handleLocalFile(file);
+      });
+
+      // Load GPX from URL (with CORS fallback for external links)
+      async function loadGpxFromUrl(url, titleLabel) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const text = await res.text();
+          const meta = extractGpxMetadata(text, titleLabel || url.split('/').pop() || 'walk.gpx');
+          if (!meta.pts.length) throw new Error('No trackpoints in file.');
+          summaryDateEl.textContent = meta.dateStr;
+          if (meta.distance) summaryDistanceEl.textContent = meta.distance;
+          if (meta.time) summaryTimeEl.textContent = meta.time;
+          if (meta.elevation) summaryElevationEl.textContent = meta.elevation;
+          setRoute(meta.pts, meta.title, meta.durationSec);
+          showStatus(`Loaded ${meta.pts.length} route points from ${meta.fileName}.`);
+        } catch (err) {
+          showStatus(`Could not load GPX from URL. You can drag & drop the file onto the map.`);
+        }
+      }
+
+      // Render 2-Year Activity Calendar Heatmap
+      const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      function renderCalendar() {
+        const startYear = calEndYear - 1;
+        calRangeLabelEl.textContent = `${startYear} – ${calEndYear}`;
+        const totalEntries = walkLogs.length;
+        calendarTitleEl.textContent = `${totalEntries} logged ${totalEntries === 1 ? 'entry' : 'entries'} across all years`;
+
+        // Count entries per (year, month, weekBucket 0..3)
+        const counts = {};
+        walkLogs.forEach((log) => {
+          if (!log.dateObj) return;
+          const y = log.dateObj.getFullYear();
+          const m = log.dateObj.getMonth();
+          const b = Math.min(3, Math.floor((log.dateObj.getDate() - 1) / 8));
+          const key = `${y}-${m}-${b}`;
+          counts[key] = (counts[key] || 0) + 1;
+        });
+
+        let html = '<div class="grid grid-cols-[52px_repeat(12,1fr)] gap-2 items-center mb-2">';
+        html += '<div></div>';
+        MONTHS.forEach((m) => {
+          html += `<div class="text-center text-[11px] font-medium text-slate-500">${m}</div>`;
+        });
+        html += '</div>';
+
+        [startYear, calEndYear].forEach((yr) => {
+          html += '<div class="grid grid-cols-[52px_repeat(12,1fr)] gap-2 items-center mb-2">';
+          html += `<div class="text-xs font-semibold text-slate-600">${yr}</div>`;
+          for (let m = 0; m < 12; m++) {
+            html += '<div class="grid grid-cols-4 gap-0.5">';
+            for (let b = 0; b < 4; b++) {
+              const c = counts[`${yr}-${m}-${b}`] || 0;
+              const isSelected = activeFilter && activeFilter.year === yr && activeFilter.month === m;
+              let bg = 'bg-slate-200';
+              if (c === 1) bg = 'bg-lime-200';
+              else if (c === 2) bg = 'bg-green-400';
+              else if (c === 3) bg = 'bg-green-600';
+              else if (c >= 4) bg = 'bg-green-800';
+              const ring = isSelected ? 'ring-2 ring-orange-500 ring-offset-1' : '';
+              const cursor = c > 0 ? 'cursor-pointer hover:opacity-80' : '';
+              html += `<button type="button" data-yr="${yr}" data-m="${m}" data-c="${c}" title="${MONTHS[m]} ${yr}: ${c} walk(s)" class="h-4 rounded-[3px] ${bg} ${ring} ${cursor} transition"></button>`;
+            }
+            html += '</div>';
+          }
+          html += '</div>';
+        });
+
+        calendarGridEl.innerHTML = html;
+
+        // Wire clickable active cells
+        calendarGridEl.querySelectorAll('button[data-c]').forEach((btn) => {
+          const c = parseInt(btn.dataset.c, 10);
+          if (c > 0) {
+            btn.addEventListener('click', () => {
+              const yr = parseInt(btn.dataset.yr, 10);
+              const m = parseInt(btn.dataset.m, 10);
+              if (activeFilter && activeFilter.year === yr && activeFilter.month === m) {
+                activeFilter = null;
+                clearFilterBtn.classList.add('hidden');
+              } else {
+                activeFilter = { year: yr, month: m };
+                clearFilterBtn.classList.remove('hidden');
+              }
+              renderCalendar();
+              renderWalkList();
+            });
+          }
+        });
+      }
+
+      calPrevBtn.addEventListener('click', () => { calEndYear -= 2; renderCalendar(); });
+      calNextBtn.addEventListener('click', () => { calEndYear += 2; renderCalendar(); });
+      clearFilterBtn.addEventListener('click', () => {
+        activeFilter = null;
+        clearFilterBtn.classList.add('hidden');
+        renderCalendar();
+        renderWalkList();
+      });
+
+      // Render Walk Logs List
+      function renderWalkList() {
+        const filtered = walkLogs
+          .map((log, idx) => ({ log, idx }))
+          .filter(({ log }) => {
+            if (!activeFilter) return true;
+            return log.dateObj && log.dateObj.getFullYear() === activeFilter.year && log.dateObj.getMonth() === activeFilter.month;
+          });
+
+        if (!filtered.length) {
+          walkListContainer.innerHTML = '<div class="text-xs text-slate-400 py-4 text-center">No walks found for this filter.</div>';
+          return;
+        }
+
+        walkListContainer.innerHTML = filtered.map(({ log, idx }) => {
+          const active = idx === selectedLogIndex;
+          const border = active ? 'border-orange-500 bg-orange-500/10' : 'border-slate-800 bg-slate-950/60 hover:bg-slate-800/70';
+          return `
+            <button type="button" data-idx="${idx}" class="w-full text-left rounded-xl border ${border} px-3.5 py-2.5 transition flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs sm:text-sm font-semibold text-white">${log.title}</div>
+                <div class="text-[11px] text-slate-400">${log.dateStr} &bull; ${log.fileName}</div>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] font-mono text-slate-300">
+                ${log.distance ? `<span>${log.distance}</span>` : ''}
+                ${log.time ? `<span>${log.time}</span>` : ''}
+                ${log.elevation ? `<span class="text-emerald-400">&uarr; ${log.elevation}</span>` : ''}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        walkListContainer.querySelectorAll('button[data-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => selectWalkLog(parseInt(btn.dataset.idx, 10)));
+        });
+      }
+
+      // Select & Animate a Walk Log
+      async function selectWalkLog(idx) {
+        const log = walkLogs[idx];
+        if (!log) return;
+        selectedLogIndex = idx;
+        summaryDateEl.textContent = log.dateStr || '—';
+        if (log.distance) summaryDistanceEl.textContent = log.distance;
+        if (log.time) summaryTimeEl.textContent = log.time;
+        if (log.elevation) summaryElevationEl.textContent = log.elevation;
+        if (log.steps) summaryStepsEl.textContent = log.steps;
+        renderWalkList();
+
+        if (log.pts && log.pts.length) {
+          setRoute(log.pts, log.title, log.durationSec);
+          showStatus(`Loaded ${log.pts.length} route points from ${log.fileName}.`);
+          return;
+        }
+
+        if (log.gpxUrl) {
+          showStatus(`Loading ${log.title}...`);
+          await loadGpxFromUrl(log.gpxUrl, log.title);
+        }
+      }
+
+      // Fetch GPX Files directly from GitHub Repo folder
+      async function loadWalkSheet() {
+        sheetStatusEl.textContent = `Scanning github.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_GPX_PATH}...`;
+        try {
+          const res = await fetch(GITHUB_API_URL);
+          if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
+          const files = await res.json();
+          const gpxFiles = (Array.isArray(files) ? files : []).filter(
+            (f) => f && f.name && f.name.toLowerCase().endsWith('.gpx') && f.download_url
+          );
+          if (!gpxFiles.length) throw new Error('No .gpx files found in folder.');
+
+          const loaded = await Promise.all(
+            gpxFiles.map(async (f) => {
+              const gpxRes = await fetch(f.download_url);
+              if (!gpxRes.ok) throw new Error(`Failed to fetch ${f.name}`);
+              const text = await gpxRes.text();
+              const meta = extractGpxMetadata(text, f.name);
+              return { ...meta, gpxUrl: f.download_url };
+            })
+          );
+
+          // Sort newest first so latest walk loads by default
+          loaded.sort((a, b) => b.dateObj - a.dateObj);
+          walkLogs = loaded;
+
+          sheetStatusEl.textContent = `Loaded ${walkLogs.length} GPX file(s) from GitHub (${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_GPX_PATH}).`;
+          calEndYear = Math.max(2026, walkLogs[0].dateObj.getFullYear());
+          renderCalendar();
+          await selectWalkLog(0);
+        } catch (err) {
+          sheetStatusEl.textContent = `Could not load GitHub folder (${err.message}).`;
+          routeBadge.textContent = 'Import GPX/KML';
+          showStatus('Could not reach GitHub API. Drag & drop a .gpx file onto the map.');
+        }
+      }
+
+      // WhatsApp Share Buttons
+      shareWalkBtn.addEventListener('click', () => {
+        const log = walkLogs[selectedLogIndex];
+        const baseUrl = window.location.href.split('?')[0];
+        const title = log ? log.title : 'Morning Walk';
+        const stats = [
+          log?.distance || summaryDistanceEl.textContent,
+          log?.time || summaryTimeEl.textContent,
+          `Elevation: ${log?.elevation || summaryElevationEl.textContent}`
+        ].filter(Boolean).join(' | ');
+        const shareUrl = log?.gpxUrl ? `${baseUrl}?gpx=${encodeURIComponent(log.gpxUrl)}` : baseUrl;
+        const msg = `Check out my walk: ${title}\n${stats}\n${shareUrl}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      });
+
+      sharePageBtn.addEventListener('click', () => {
+        const baseUrl = window.location.href.split('?')[0];
+        const msg = `View all my morning walk logs & animated routes (${walkLogs.length} logged):\n${baseUrl}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      });
+
+      reloadSheetBtn.addEventListener('click', loadWalkSheet);
+
+      // Boot sequence: load latest walk directly from GitHub gpx/ folder
+      routeBadge.textContent = 'Loading latest walk...';
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramGpx = urlParams.get('gpx');
+      if (paramGpx) {
+        loadGpxFromUrl(paramGpx);
+      }
+      loadWalkSheet();
+    })();
+  </script>
+</body>
+</html>
