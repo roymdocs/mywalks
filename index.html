@@ -185,11 +185,11 @@
 
         <!-- Swap Interval & Speed Selector -->
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <button id="musicToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-emerald-400 transition flex items-center gap-1" title="Toggle background music">
-            <span id="musicIcon">&#9835;</span>
-            <span id="musicText">Music On</span>
-          </button>
 
+          <button id="musicToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-400 transition flex items-center gap-1" title="Toggle background music">
+           <span id="musicIcon">&#9835;</span>
+           <span id="musicText">Music Off</span>
+          </button>
           <span class="text-[11px] text-slate-400">Swap:</span>
           <select id="swapIntervalSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-orange-500" title="Swap between Full View and Camera View">
             <option value="0" selected>Off (Full)</option>
@@ -537,7 +537,7 @@
 
       // Energetic workout background music (Web Audio API — zero broken external MP3 links)
       let audioCtx = null;
-      let musicEnabled = true;
+      let musicEnabled = false;
       let musicTimer = null;
       const CHORD_SCALES = [
         [220.00, 261.63, 329.63, 440.00], // Am
