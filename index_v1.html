@@ -131,38 +131,35 @@
           <p class="text-[11px] text-slate-400">Thiruvananthapuram, Kerala &bull; GitHub Auto-Sync</p>
         </div>
       </div>
-
-      <!-- Actions: Map Style Switcher, Import & WhatsApp -->
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- Upload GPX/KML/GeoJSON -->
-        <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          <span>Import GPX/KML</span>
-          <input id="fileInput" type="file" accept=".gpx,.kml,.geojson,.json" class="hidden" />
-        </label>
-
-        <!-- WhatsApp Share Walk -->
-        <button id="shareWalkBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.95L0 24l6.33-1.66a11.88 11.88 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.89-9.9 9.89zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/>
-          </svg>
-          <span>Share Walk</span>
-        </button>
-
-        <!-- WhatsApp Share Log Page -->
-        <button id="sharePageBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-600/50 text-emerald-200 text-xs font-medium transition">
-          Share Log Page
-        </button>
-      </div>
     </div>
   </header>
 
   <!-- Main Content -->
   <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col gap-4">
+
+    <!-- Top Live Running Telemetry Bar (above map) -->
+    <section class="w-full rounded-2xl bg-slate-900/90 border border-slate-800 px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <h2 class="text-xs sm:text-sm font-semibold text-white">Live Running Telemetry</h2>
+        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30 font-semibold">Animated</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs sm:text-sm font-mono">
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-400 font-sans text-xs">Distance</span>
+          <span id="liveDistance" class="font-bold text-white">0.00 km</span>
+        </div>
+        <span class="text-slate-700">|</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-400 font-sans text-xs">Clock</span>
+          <span id="liveClock" class="font-bold text-white">0:00:00</span>
+        </div>
+        <span class="text-slate-700">|</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-slate-400 font-sans text-xs">Cum Elevation:</span>
+          <span id="liveCumElevation" class="font-bold text-emerald-400">0 m</span>
+        </div>
+      </div>
+    </section>
 
     <!-- Map Card -->
     <section class="w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 shadow-2xl">
@@ -172,6 +169,11 @@
         <!-- Route Badge (top right) -->
         <div id="routeBadge" class="absolute top-3 right-3 z-[400] px-3 py-1.5 rounded-full bg-slate-950/85 border border-slate-700/80 text-[11px] font-medium text-slate-200 backdrop-blur-md shadow">
           Loading latest walk...
+        </div>
+
+        <!-- View Mode Badge (bottom left) -->
+        <div id="viewModeBadge" class="absolute bottom-3 left-3 z-[400] px-2.5 py-1 rounded-full bg-slate-950/85 border border-slate-700/80 text-[11px] font-medium text-sky-300 backdrop-blur-md shadow">
+          View: Full Route
         </div>
 
         <!-- Status Toast (top left) -->
@@ -197,7 +199,7 @@
           <span class="text-[11px] font-mono text-slate-400 w-10">100%</span>
         </div>
 
-        <!-- Playback Buttons & Speed Selector -->
+        <!-- Playback Buttons, Swap Interval & Speed Selector -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <button id="playPauseBtn" type="button" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold shadow transition flex items-center gap-1.5">
@@ -210,11 +212,21 @@
             </button>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button id="musicToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-emerald-400 transition flex items-center gap-1" title="Toggle background music">
               <span id="musicIcon">&#9835;</span>
               <span id="musicText">Music On</span>
             </button>
+
+            <span class="text-[11px] text-slate-400">Swap:</span>
+            <select id="swapIntervalSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-orange-500" title="Swap between Full View and Camera View">
+              <option value="0" selected>Off (Full)</option>
+              <option value="5">5 mins</option>
+              <option value="10">10 mins</option>
+              <option value="15">15 mins</option>
+              <option value="30">30 mins</option>
+            </select>
+
             <span class="text-[11px] text-slate-400">Speed:</span>
             <select id="speedSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-orange-500">
               <option value="0.25">0.25x</option>
@@ -229,33 +241,40 @@
       </div>
     </section>
 
-    <!-- Info Box: Full-width Live Running Telemetry -->
-    <section class="w-full rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-semibold text-white">Live Running Telemetry</h2>
-        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30 font-semibold">Animated</span>
+    <!-- Bottom Action Bar (moved from header into former Telemetry box location) -->
+    <section class="w-full rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-sm font-semibold text-white">Walk Actions &amp; Sharing</h2>
+        <p class="text-[11px] text-slate-400">Import a local route file or share your walk on WhatsApp</p>
       </div>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
-          <div class="text-[11px] text-slate-400 mb-1">Animated Distance</div>
-          <div id="liveDistance" class="text-lg sm:text-xl font-bold font-mono text-white">0.00 km</div>
-        </div>
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
-          <div class="text-[11px] text-slate-400 mb-1">Walk Clock</div>
-          <div id="liveClock" class="text-lg sm:text-xl font-bold font-mono text-white">0:00:00</div>
-        </div>
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
-          <div class="text-[11px] text-slate-400 mb-1">Elevation</div>
-          <div id="liveElevation" class="text-lg sm:text-xl font-bold font-mono text-orange-400">0 m</div>
-        </div>
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-3">
-          <div class="text-[11px] text-slate-400 mb-1">Cumulative Elevation</div>
-          <div id="liveCumElevation" class="text-lg sm:text-xl font-bold font-mono text-emerald-400">0 m</div>
-        </div>
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Upload GPX/KML/GeoJSON -->
+        <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span>Import GPX/KML</span>
+          <input id="fileInput" type="file" accept=".gpx,.kml,.geojson,.json" class="hidden" />
+        </label>
+
+        <!-- WhatsApp Share Walk -->
+        <button id="shareWalkBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.95L0 24l6.33-1.66a11.88 11.88 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.66-.24-.38a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.89-9.9 9.89zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/>
+          </svg>
+          <span>Share Walk</span>
+        </button>
+
+        <!-- WhatsApp Share Log Page -->
+        <button id="sharePageBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-600/50 text-emerald-200 text-xs font-medium transition">
+          Share Log Page
+        </button>
       </div>
     </section>
 
-    <!-- Below Telemetry: Walk Logs (Left) & Selected Walk Summary (Right Pane) -->
+    <!-- Below Actions: Walk Logs (Left) & Selected Walk Summary (Right Pane) -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
       <!-- Walk Logs List from GitHub Repo -->
       <div class="lg:col-span-7 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl flex flex-col">
@@ -347,6 +366,7 @@
 
       // DOM Elements
       const routeBadge = document.getElementById('routeBadge');
+      const viewModeBadge = document.getElementById('viewModeBadge');
       const statusToast = document.getElementById('statusToast');
       const statusText = document.getElementById('statusText');
       const closeToastBtn = document.getElementById('closeToastBtn');
@@ -359,6 +379,7 @@
       const playIcon = document.getElementById('playIcon');
       const pauseIcon = document.getElementById('pauseIcon');
       const replayBtn = document.getElementById('replayBtn');
+      const swapIntervalSelect = document.getElementById('swapIntervalSelect');
       const speedSelect = document.getElementById('speedSelect');
       const musicToggleBtn = document.getElementById('musicToggleBtn');
       const musicText = document.getElementById('musicText');
@@ -367,7 +388,6 @@
 
       const liveDistanceEl = document.getElementById('liveDistance');
       const liveClockEl = document.getElementById('liveClock');
-      const liveElevationEl = document.getElementById('liveElevation');
       const liveCumElevationEl = document.getElementById('liveCumElevation');
 
       const summaryDateEl = document.getElementById('summaryDate');
@@ -509,7 +529,41 @@
       let calEndYear = 2026;
       let activeFilter = null; // { year, month }
 
+      // Camera & Route Bounds State
+      let routeBounds = null;
+      let fullViewZoom = 15;
+      let cameraZoom = 17;
+      let currentViewMode = 'full'; // 'full' | 'camera'
+
       const BASE_PLAY_SECONDS = 60; // Relaxed 60s full loop at 1x speed
+
+      function getSwapIntervalSec() {
+        const mins = parseFloat(swapIntervalSelect.value);
+        return Number.isNaN(mins) ? 0 : mins * 60;
+      }
+
+      function applyFullView(animate = false, duration = 1.1) {
+        if (!routeBounds) return;
+        currentViewMode = 'full';
+        map.setMaxBounds(routeBounds);
+        if (animate) {
+          map.flyToBounds(routeBounds, { padding: [0, 0], duration });
+        } else {
+          map.fitBounds(routeBounds, { padding: [0, 0], animate: false });
+        }
+        if (viewModeBadge) viewModeBadge.textContent = 'View: Full Route';
+      }
+
+      function applyCameraView(lat, lng, animate = true, duration = 1.1) {
+        currentViewMode = 'camera';
+        map.setMaxBounds(null);
+        if (animate) {
+          map.flyTo([lat, lng], cameraZoom, { duration });
+        } else {
+          map.setView([lat, lng], cameraZoom, { animate: false });
+        }
+        if (viewModeBadge) viewModeBadge.textContent = 'View: Camera Follow';
+      }
 
       // Energetic workout background music (Web Audio API — zero broken external MP3 links)
       let audioCtx = null;
@@ -720,7 +774,7 @@
         return { lat, lng, idx: i, distM: targetD, ele, gain, dx };
       }
 
-      // Render walker & active polyline at current progress
+      // Render walker, active polyline & configurable interval camera swap
       function renderFrame() {
         if (!routePts.length) return;
         const state = interpolateAtProgress(progress);
@@ -750,9 +804,46 @@
         progressLabel.textContent = `${pct}%`;
         liveDistanceEl.textContent = `${(state.distM / 1000).toFixed(2)} km`;
         liveClockEl.textContent = formatClock(progress * currentDurationSec);
-        liveElevationEl.textContent = `${Math.round(state.ele)} m`;
         liveCumElevationEl.textContent = `${Math.round(state.gain)} m`;
+
+        // Auto-swap between Flat Full View and Camera Follow View at configured interval
+        if (routeBounds && isPlaying) {
+          const swapIntervalSec = getSwapIntervalSec();
+          if (swapIntervalSec <= 0) {
+            if (currentViewMode !== 'full') applyFullView(true, 0.9);
+          } else {
+            const elapsedWalkSec = progress * currentDurationSec;
+            const blockIndex = Math.floor(elapsedWalkSec / swapIntervalSec);
+            const targetMode = (blockIndex % 2 === 0) ? 'full' : 'camera';
+
+            if (targetMode !== currentViewMode) {
+              if (targetMode === 'camera') {
+                applyCameraView(state.lat, state.lng, true, 1.1);
+              } else {
+                applyFullView(true, 1.1);
+              }
+            } else if (currentViewMode === 'camera') {
+              map.panTo([state.lat, state.lng], { animate: false });
+            }
+          }
+        }
       }
+
+      swapIntervalSelect.addEventListener('change', () => {
+        if (!routeBounds) return;
+        const swapIntervalSec = getSwapIntervalSec();
+        if (swapIntervalSec <= 0) {
+          applyFullView(true, 0.8);
+          return;
+        }
+        const state = interpolateAtProgress(progress);
+        const blockIndex = Math.floor((progress * currentDurationSec) / swapIntervalSec);
+        if (blockIndex % 2 === 1 && state) {
+          applyCameraView(state.lat, state.lng, true, 0.8);
+        } else {
+          applyFullView(true, 0.8);
+        }
+      });
 
       function setPlaying(next) {
         isPlaying = next;
@@ -803,6 +894,7 @@
       replayBtn.addEventListener('click', () => {
         if (!routePts.length) return;
         progress = 0;
+        applyFullView(false);
         renderFrame();
         setPlaying(true);
       });
@@ -871,7 +963,18 @@
           zIndexOffset: 1000
         }).addTo(map);
 
-        map.fitBounds(baseRouteLine.getBounds(), { padding: [36, 36] });
+        // Align opening zoom & pan limits tightly to route upper/lower, left/right points
+        routeBounds = baseRouteLine.getBounds();
+        map.setMaxBounds(null);
+        map.setMinZoom(1);
+        map.fitBounds(routeBounds, { padding: [0, 0], animate: false });
+
+        fullViewZoom = map.getZoom();
+        cameraZoom = Math.min(18, fullViewZoom + 2);
+
+        map.setMinZoom(fullViewZoom);
+        applyFullView(false);
+
         routeBadge.textContent = label || 'Loaded Walk';
         renderFrame();
       }
