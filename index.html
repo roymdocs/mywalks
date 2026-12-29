@@ -116,33 +116,11 @@
 </head>
 <body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
 
-  <!-- Top Header -->
-  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
-    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- Brand & Title -->
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-          </svg>
-        </div>
-        <div>
-          <h1 class="text-sm sm:text-base font-bold text-white leading-tight">Roy's Morning Walk Animator</h1>
-          <p class="text-[11px] text-slate-400">Thiruvananthapuram, Kerala &bull; GitHub Auto-Sync</p>
-        </div>
-      </div>
-    </div>
-  </header>
-
   <!-- Main Content -->
   <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col gap-4">
 
-    <!-- Top Live Running Telemetry Bar (above map) -->
+    <!-- Top Telemetry & Play Bar (above map) -->
     <section class="w-full rounded-2xl bg-slate-900/90 border border-slate-800 px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <h2 class="text-xs sm:text-sm font-semibold text-white">Roy's Morning Walks </h2>
-        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30 font-semibold">Animated</span>
-      </div>
       <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs sm:text-sm font-mono">
         <div class="flex items-center gap-1.5">
           <span class="text-slate-400 font-sans text-xs">Distance</span>
@@ -159,6 +137,12 @@
           <span id="liveCumElevation" class="font-bold text-emerald-400">0 m</span>
         </div>
       </div>
+
+      <button id="playPauseBtn" type="button" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold shadow transition flex items-center gap-1.5">
+        <svg id="playIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <svg id="pauseIcon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        <span id="playPauseText">Play</span>
+      </button>
     </section>
 
     <!-- Map Card -->
@@ -199,49 +183,36 @@
           <span class="text-[11px] font-mono text-slate-400 w-10">100%</span>
         </div>
 
-        <!-- Playback Buttons, Swap Interval & Speed Selector -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <button id="playPauseBtn" type="button" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold shadow transition flex items-center gap-1.5">
-              <svg id="playIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              <svg id="pauseIcon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-              <span id="playPauseText">Play</span>
-            </button>
-            <button id="replayBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
-              Replay
-            </button>
-          </div>
+        <!-- Swap Interval & Speed Selector -->
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button id="musicToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-emerald-400 transition flex items-center gap-1" title="Toggle background music">
+            <span id="musicIcon">&#9835;</span>
+            <span id="musicText">Music On</span>
+          </button>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="musicToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-emerald-400 transition flex items-center gap-1" title="Toggle background music">
-              <span id="musicIcon">&#9835;</span>
-              <span id="musicText">Music On</span>
-            </button>
+          <span class="text-[11px] text-slate-400">Swap:</span>
+          <select id="swapIntervalSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-orange-500" title="Swap between Full View and Camera View">
+            <option value="0" selected>Off (Full)</option>
+            <option value="5">5 mins</option>
+            <option value="10">10 mins</option>
+            <option value="15">15 mins</option>
+            <option value="30">30 mins</option>
+          </select>
 
-            <span class="text-[11px] text-slate-400">Swap:</span>
-            <select id="swapIntervalSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-orange-500" title="Swap between Full View and Camera View">
-              <option value="0" selected>Off (Full)</option>
-              <option value="5">5 mins</option>
-              <option value="10">10 mins</option>
-              <option value="15">15 mins</option>
-              <option value="30">30 mins</option>
-            </select>
-
-            <span class="text-[11px] text-slate-400">Speed:</span>
-            <select id="speedSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-orange-500">
-              <option value="0.25">0.25x</option>
-              <option value="0.5">0.5x</option>
-              <option value="1" selected>1x</option>
-              <option value="2">2x</option>
-              <option value="5">5x</option>
-              <option value="10">10x</option>
-            </select>
-          </div>
+          <span class="text-[11px] text-slate-400">Speed:</span>
+          <select id="speedSelect" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-medium focus:outline-none focus:ring-2 focus:ring-orange-500">
+            <option value="0.25">0.25x</option>
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="5">5x</option>
+            <option value="10">10x</option>
+          </select>
         </div>
       </div>
     </section>
 
-    <!-- Bottom Action Bar (moved from header into former Telemetry box location) -->
+    <!-- Bottom Action Bar -->
     <section class="w-full rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-sm font-semibold text-white">Walk Actions &amp; Sharing</h2>
@@ -378,7 +349,6 @@
       const playPauseText = document.getElementById('playPauseText');
       const playIcon = document.getElementById('playIcon');
       const pauseIcon = document.getElementById('pauseIcon');
-      const replayBtn = document.getElementById('replayBtn');
       const swapIntervalSelect = document.getElementById('swapIntervalSelect');
       const speedSelect = document.getElementById('speedSelect');
       const musicToggleBtn = document.getElementById('musicToggleBtn');
@@ -890,13 +860,6 @@
           if (audioCtx.state === 'suspended') audioCtx.resume();
         }
         setPlaying(!isPlaying);
-      });
-      replayBtn.addEventListener('click', () => {
-        if (!routePts.length) return;
-        progress = 0;
-        applyFullView(false);
-        renderFrame();
-        setPlaying(true);
       });
       progressSlider.addEventListener('input', () => {
         progress = parseInt(progressSlider.value, 10) / 1000;
